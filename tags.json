@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "lost-habits",
+  "kind": "effect",
+  "style": "delay",
+  "family": "Delay",
+  "tags": [
+    "lo-fi",
+    "reverb",
+    "glitch",
+    "bitcrusher",
+    "tempo-sync",
+    "filter",
+    "circuit-bent",
+    "pedal-style"
+  ],
+  "clap": [
+    "audio-effect",
+    "delay",
+    "reverb",
+    "glitch",
+    "stereo"
+  ],
+  "vst3": "Fx|Delay|Reverb"
+}

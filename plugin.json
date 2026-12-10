@@ -1,0 +1,28 @@
+{
+  "name": "Lost Habits",
+  "manufacturer": "GreasyCratez",
+  "version": "0.2.2",
+  "format": "vst2",
+  "kind": "effect",
+  "uid": "LHbt",
+  "numInputs": 2,
+  "numOutputs": 2,
+  "category": "Delay",
+  "shortName": "Lost Habits",
+  "knobs": [
+    { "parameter": 1, "label": "Time" },
+    { "parameter": 2, "label": "Repeats" },
+    { "parameter": 4, "label": "Mix" }
+  ],
+  "shiftKnobs": [
+    { "parameter": 5, "label": "Skip" },
+    { "parameter": 6, "label": "Reverse" },
+    { "parameter": 8, "label": "Loss" }
+  ],
+  "file32": "VST/lost-habits-arm32.so",
+  "file64": "VST/lost-habits-arm64.so",
+  "description": "Echo with a memory that forgets. About three minutes of everything you play stays in memory; three read heads wander it, skipping back, playing backwards, sticking and stuttering, warping speed, while a spectral loss engine eats a little more of it on every pass, then a hall reverb. Echo, Wander and Scatter modes, an XY pad (Drift, Scrub, Tangle) with Orbit, Sync to the MPC's tempo, Hold, and a BENT page of circuit bends. The pedal has a second, overgrown side, Twisted, that works on the wet only: a resonant filter on the reverb's return (Lo Cut, Hi Cut, Reso, Sway), a starved-codec stage, a bit and rate crusher, and Sharp, a hard modern edge with a tuned glass ring. Built on the guts of GreasyCratez's The Lost Hertz, Minicosm and MoodRing.",
+  "author": "GreasyCratez",
+  "url": "",
+  "license": "MIT"
+}
