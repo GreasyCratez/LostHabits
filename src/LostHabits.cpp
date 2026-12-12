@@ -43,15 +43,23 @@
 //   39 Glass           the note those resonators ring at (C4 .. C8)
 //   40 Twisted         the other footswitch (Off = the stock pedal, bit for bit)
 //
-// Threads: Lost Habits never calls the host and starts no threads. prepare() and reset() may arrive on the UI thread
-// while process() runs (SDK host contract), so they only leave a note; the engine acts on it at the start of the
-// next block, on the audio thread. Every buffer (about 32 MB of memory) is allocated in the constructor.
+// Threads: Lost Habits starts no threads. prepare() and reset() may arrive on the UI thread while process() runs (SDK
+// host contract), so they only leave a note; the engine acts on it at the start of the next block, on the audio
+// thread. Every buffer (about 32 MB of memory) is allocated in the constructor.
+//
+// Host calls (0.2.3): only after the MPC's PRESET menu picks a program. The SDK's setProgram() writes every parameter
+// but tells the host nothing, so the MPC kept drawing the old knobs (issue #1). The pick only leaves a note; the next
+// audio block reports every parameter with audioMasterAutomate and asks once for audioMasterUpdateDisplay, the order
+// the mpc-vst-plugins wrapper uses for its programs (seen moving the knobs on a Force). Nothing is reported from
+// inside the host's own call, from another thread, or for a pick in the 2 s after the plugin opens (effOpen) or a
+// project (state chunk) loads: the MPC picks a program by itself then, and the screen is drawn from scratch anyway.
 
 #include "mpc_plugin.h"
 #include "habits_engine.h"
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -137,6 +145,8 @@ public:
 
     void process(mpc::ProcessContext& ctx) override
     {
+        if (presetPicked_.exchange(false, std::memory_order_acq_rel))
+            reportPresetToHost();
         if (prepareRequest_.exchange(false, std::memory_order_acq_rel))
             engine_.prepare(pendingRate_.load(std::memory_order_relaxed));
         if (resetRequest_.exchange(false, std::memory_order_acq_rel))
@@ -226,14 +236,38 @@ public:
         return true;
     }
 
+    // ----- presets picked in the MPC's PRESET menu (see "Host calls" at the top) ---------------------------------
+    // Called by the dispatcher below, on the host's thread, around the SDK's own handling of these opcodes.
+    void programPicked()
+    {
+        if (msNow() < quietUntilMs_.load(std::memory_order_relaxed)) return;   // the MPC re-picking during a load
+        presetPicked_.store(true, std::memory_order_release);
+    }
+    void hushHostCalls() { quietUntilMs_.store(msNow() + kQuietMs, std::memory_order_relaxed); }
+
 private:
+    static constexpr int64_t kQuietMs = 2000;
+
+    static int64_t msNow()
+    {
+        return std::chrono::duration_cast<std::chrono::milliseconds>(
+                   std::chrono::steady_clock::now().time_since_epoch()).count();
+    }
+
+    // Audio thread, start of the block after a pick: every knob moves to the program's value on the MPC's screen.
+    void reportPresetToHost()
+    {
+        for (int i = 0; i < numParams(); ++i) notifyHostParameterChanged(i);
+        requestDisplayUpdate();
+    }
+
     static mpc::PluginInfo makeInfo()
     {
         mpc::PluginInfo info;
         info.name = "Lost Habits";
         info.vendor = "GreasyCratez";                    // == plugin.json "manufacturer"
         info.uniqueId = MPC_FOURCC('L', 'H', 'b', 't');  // == plugin.json "uid"
-        info.version = 2010;                             // 0.2.1
+        info.version = 2030;                             // 0.2.3
         info.isInstrument = false;
         info.numInputs = 2;
         info.numOutputs = 2;
@@ -356,6 +390,37 @@ private:
     std::atomic<bool> prepareRequest_{ false };
     std::atomic<bool> resetRequest_{ false };
     std::atomic<float> bpm_{ 0.0f };
+    std::atomic<bool> presetPicked_{ false };
+    std::atomic<int64_t> quietUntilMs_{ msNow() + kQuietMs };   // the MPC picks program 0 right after it opens us
 };
 
-MPC_PLUGIN_ENTRY(LostHabits)
+// ----- entry point -------------------------------------------------------------------------------------------------
+// MPC_PLUGIN_ENTRY(LostHabits), plus a dispatcher that lets the plugin see program picks, opens and state loads.
+// Every opcode, these three included, still goes to the SDK's dispatcher unchanged.
+namespace {
+
+VstIntPtr lostHabitsDispatcher(AEffect* e, VstInt32 opcode, VstInt32 index, VstIntPtr value, void* ptr, float opt)
+{
+    LostHabits* p = e != nullptr ? static_cast<LostHabits*>(static_cast<mpc::Plugin*>(e->object)) : nullptr;
+    const VstIntPtr r = mpc::detail::dispatcher(e, opcode, index, value, ptr, opt);
+    // effClose has deleted p by now: only the opcodes named below may touch it
+    if (p != nullptr && opcode == effSetProgram && value >= 0 && value < p->numPrograms()) p->programPicked();
+    if (p != nullptr && (opcode == effOpen || opcode == effSetChunk)) p->hushHostCalls();
+    return r;
+}
+
+AEffect* createLostHabits(audioMasterCallback host)
+{
+    if (host != nullptr && host(nullptr, audioMasterVersion, 0, 0, nullptr, 0.0f) == 0)
+        return nullptr;   // host is VST1 only
+    AEffect* e = mpc::detail::createEffect(new LostHabits(), host);
+    if (e != nullptr) e->dispatcher = &lostHabitsDispatcher;
+    return e;
+}
+
+}  // namespace
+
+extern "C" MPC_EXPORT AEffect* VSTPluginMain(audioMasterCallback host) { return createLostHabits(host); }
+#if defined(__APPLE__)
+extern "C" MPC_EXPORT AEffect* main_macho(audioMasterCallback host) { return createLostHabits(host); }
+#endif

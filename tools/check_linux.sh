@@ -34,7 +34,7 @@ echo "== native Linux .so"
 (cd "$SDK" && python3 tools/build.py "$PROJ" --target native "${ZIGARG[@]}" >/dev/null)
 
 if [ -f tests/plugin_e2e.cpp ]; then
-  echo "== end-to-end: the real plugin library (no host calls or threads, preset hold, UI-vs-audio stress)"
+  echo "== end-to-end: the real plugin library (a preset pick moves the knobs on the MPC, issue #1)"
   g++ -std=c++17 -O2 -Wall -I"$SDK/framework" -Isrc tests/plugin_e2e.cpp -ldl -lpthread -o build/linux/plugin_e2e
   ./build/linux/plugin_e2e "$PROJ/build/native/$SLUG.so"
 else
