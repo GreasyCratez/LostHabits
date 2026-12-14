@@ -218,6 +218,7 @@ affiliated with or endorsed by Akai Professional or inMusic.
 
 ## Changes
 
+* **0.2.4** (2026-12-14): the Greasy.wtf mark replaces the old logo on the panel; refreshed screenshot. Sound and parameters unchanged.
 * **0.2.3** (2026-12-12): picking a preset in the MPC's PRESET menu now moves the knobs on the screen to the preset's
   values (issue #1). Before, the sound changed but the knobs kept showing the old settings. Sound and parameters unchanged.
 * **0.2.2** (2026-12-10): first public release. The status LEDs glow when on and stay dark when off, so a footswitch's
