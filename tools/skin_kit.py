@@ -74,6 +74,45 @@ def tracked(d, xy, text, fnt, fill, track=1.5, anchor="mm"):
     return total
 
 
+_GREASY = None
+
+
+def greasy_alpha(w=None, h=None):
+    """The Greasy.wtf logo (dripping Greasy script and the .wtf crate) as an L mask, w pixels wide or h tall. It comes
+    from greasy_wtf.png beside this file, so the panel shows through the crate's lattice."""
+    global _GREASY
+    if _GREASY is None:
+        _GREASY = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "greasy_wtf.png")).convert("L")
+    if h is None:
+        h = w * _GREASY.height / _GREASY.width
+    h = max(1, int(round(h)))
+    w = max(1, int(round(_GREASY.width * h / _GREASY.height)))
+    return _GREASY.resize((w, h), Image.LANCZOS)
+
+
+def greasy_mark(im, x, y, h, col, a=255, anchor="lt"):
+    """Our mark, the Greasy.wtf logo, h pixels tall in one ink col, laid on im (RGB or RGBA). anchor is two letters,
+    l/m/r then t/m/b, for the point x, y. Returns the box it took (x0, y0, w, h)."""
+    m = greasy_alpha(h=h)
+    w, h = m.size
+    if a < 255:
+        m = m.point(lambda v: v * a // 255)
+    x0 = int(round(x - {"l": 0, "m": w / 2, "r": w}[anchor[0]]))
+    y0 = int(round(y - {"t": 0, "m": h / 2, "b": h}[anchor[1]]))
+    if im.mode == "RGBA":
+        lay = Image.new("RGBA", (w, h), tuple(col[:3]) + (0,))
+        lay.putalpha(m)
+        im.alpha_composite(lay, (x0, y0))
+    else:
+        im.paste(tuple(col[:3]), (x0, y0, x0 + w, y0 + h), m)
+    return x0, y0, w, h
+
+
+def gc_mark(im, xy, size, col, anchor="mm", a=255):
+    """Our mark: the Greasy.wtf logo, about two lines of `size` px type tall, placed by anchor ('mm', 'lm', 'rm')."""
+    greasy_mark(im, xy[0], xy[1], size * 2.1, col, a=a, anchor=anchor[0] + "m")
+
+
 def rotated_text(text, fnt, fill, track=1.5, pad=4):
     tmp = ImageDraw.Draw(Image.new("RGBA", (4, 4)))
     widths = [tmp.textlength(ch, font=fnt) for ch in text]
