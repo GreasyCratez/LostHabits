@@ -150,7 +150,12 @@ public:
         if (prepareRequest_.exchange(false, std::memory_order_acq_rel))
             engine_.prepare(pendingRate_.load(std::memory_order_relaxed));
         if (resetRequest_.exchange(false, std::memory_order_acq_rel))
+        {
+            // The host resumed us or loaded a project/state: forget the old audio, or the heads keep replaying
+            // whatever was recorded before (up to ~3 minutes of it) into a silent input. One memset, only here.
             engine_.reset();
+            engine_.clearMemory();
+        }
 
         if (ctx.inputs == nullptr || ctx.outputs == nullptr || ctx.numInputs < 1 || ctx.numOutputs < 1
             || ctx.inputs[0] == nullptr || ctx.outputs[0] == nullptr || ctx.numFrames <= 0)
