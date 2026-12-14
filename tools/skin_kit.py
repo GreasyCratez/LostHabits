@@ -74,6 +74,44 @@ def tracked(d, xy, text, fnt, fill, track=1.5, anchor="mm"):
     return total
 
 
+def crate_mark(im, x, y, s, col, a=255):
+    """Our mark's record crate, filled: two sleeves standing in a slatted crate with a hand hole. Top left at x, y; it
+    is 32 x 30 units of s pixels. Drawn at 4 x into a mask and laid on im (RGB or RGBA) in col."""
+    k = 4
+    u = s * k
+    w, h = int(32 * u) + k, int(30 * u) + k
+    m = Image.new("L", (w, h), 0)
+    md = ImageDraw.Draw(m)
+    md.rectangle([6 * u, 0, 26 * u, 6 * u], fill=255)                                     # the sleeves
+    md.rectangle([2 * u, 4 * u, 30 * u, 10 * u], fill=255)
+    md.rectangle([0, 9 * u, 32 * u, 30 * u], fill=255)                                     # the crate
+    for j in range(3):
+        md.rectangle([3 * u, (13 + j * 6) * u, 29 * u, (14.5 + j * 6) * u], fill=0)         # slats
+    md.rounded_rectangle([11 * u, 11 * u, 21 * u, 14 * u], radius=u, fill=0)              # hand hole
+    m = m.resize((max(1, w // k), max(1, h // k)), Image.LANCZOS)
+    m = m.point(lambda v: v * a // 255)
+    pos = (int(round(x)), int(round(y)))
+    if im.mode == "RGBA":
+        lay = Image.new("RGBA", m.size, tuple(col[:3]) + (0,))
+        lay.putalpha(m)
+        im.alpha_composite(lay, pos)
+    else:
+        im.paste(tuple(col[:3]), pos + (pos[0] + m.width, pos[1] + m.height), m)
+
+
+def gc_mark(im, xy, size, col, anchor="mm", a=255):
+    """Our mark: the record crate and GREASYCRATEZ in capitals, `size` px type, placed by anchor ('mm', 'lm', 'rm')."""
+    d = ImageDraw.Draw(im, "RGBA")
+    f = font(FONT_SEMI, size)
+    word, tr = "GREASYCRATEZ", size * 0.09
+    tw = sum(d.textlength(ch, font=f) for ch in word) + tr * (len(word) - 1)
+    cs = size * 0.034                                                   # the crate: about a cap height and a half
+    gap = size * 0.38
+    total = 32 * cs + gap + tw
+    x0 = xy[0] - total / 2 if anchor[0] == "m" else (xy[0] - total if anchor[0] == "r" else xy[0])
+    crate_mark(im, x0, xy[1] - 15 * cs - size * 0.04, cs, col, a)
+    tracked(d, (x0 + 32 * cs + gap, xy[1]), word, f, rgba(col, a), track=tr, anchor="lm")
+
 def rotated_text(text, fnt, fill, track=1.5, pad=4):
     tmp = ImageDraw.Draw(Image.new("RGBA", (4, 4)))
     widths = [tmp.textlength(ch, font=fnt) for ch in text]
