@@ -42,9 +42,9 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.environ.get("MPC_SDK") or os.path.join(HERE, "..", "..", ".."), "tools"))
 from gen_ui import (Obj, obj, dump_json, entry, component_definition, action, knob_filmstrip_data,  # noqa: E402
                     button_data, knob_overlay_data, overlay_component)
-from skin_kit import (FONT_SEMI, FONT_MED, FONT_MARKER, BODY_HI, BODY_LO, BODY, PRINT, PRINT_SOFT,  # noqa: E402
+from skin_kit import (FONT_SEMI, FONT_MED, BODY_HI, BODY_LO, BODY, PRINT, PRINT_SOFT,  # noqa: E402
                       HID_TOP, HID_BOT, HID_LINE, HID_TEXT, HID_PILL, BACK_TOP, BACK_BOT, RED_LED, ICE_LED, W, HT,
-                      font, mont, rgba, argb, mix, tracked, rotated_text, downsample, gradient, comp,
+                      font, mont, rgba, argb, mix, tracked, gc_mark, rotated_text, downsample, gradient, comp,
                       toggle_strip, led_strip, legend_button, knob_ticks, memory_map, label,
                       focus_child, lever_cell, frame)
 import hardware as hw   # noqa: E402  lit knobs, footswitches, enclosures, the yin-yang badge
@@ -463,7 +463,7 @@ def draw_lost_tab(widgets):
     d = ImageDraw.Draw(im, "RGBA")
     tracked(d, (hx + 90, py - 4), "LH-1  ECHO WITH A MEMORY", mont(15), rgba(HID_TEXT), track=2.2, anchor="lm")
     tracked(d, (hx + 90, py + 18), "IT FORGETS A LITTLE EVERY TIME", font(FONT_SEMI, 14), rgba(PRINT_SOFT), track=1.8, anchor="lm")
-    d.text((hx + PANEL_W - 40, py + 6), "GreasyCratez", font=font(FONT_MARKER, 30), fill=rgba(HID_TEXT), anchor="rm")
+    gc_mark(im, (hx + PANEL_W - 40, py + 6), 17, HID_TEXT, anchor="rm")
     # a few real petals have come down on the table and the panel (it is a photo of a spring day)
     lay_on(im, garden.fallen(size, [(640, 96), (636, 456), (648, 566), (948, 244), (936, 400), (1240, 438)], L, seed=3))
     return im
@@ -533,7 +533,8 @@ def draw_xy_tab(widgets):
         tracked(d, (x, FS_Y + FS // 2 + 9), t, mont(13), rgba(PRINT), track=2.4)
     badge(im, XY_COL + CELL_W / 2, 470, 44, pink=BODY, ring=PRINT)
     d = ImageDraw.Draw(im, "RGBA")
-    d.text((XY_COL + CELL_W / 2, 536), "GreasyCratez", font=font(FONT_MARKER, 28), fill=rgba(HID_TEXT), anchor="mm")
+    gc_mark(im, (XY_COL + CELL_W / 2, 536), 17, HID_TEXT)
+    d = ImageDraw.Draw(im, "RGBA")
     tracked(d, (XY_COL + CELL_W / 2, 568), "LH-1  ECHO WITH A MEMORY", font(FONT_MED, 14), rgba(PRINT_SOFT), track=1.6)
     return im
 
@@ -655,7 +656,7 @@ def draw_twisted_tab(widgets):
     tracked(d, (664, WALL_Y + 46), "NEW SOUND COMES FROM", font(FONT_SEMI, 17), rgba(BONE, 235), track=3, anchor="lm")
     tracked(d, (664, WALL_Y + 68), "THE LOST OVERGROWN", font(FONT_SEMI, 17), rgba(wl.ACID, 235), track=3, anchor="lm")
     tag = Image.new("RGBA", size, (0, 0, 0, 0))
-    ImageDraw.Draw(tag).text((666, WALL_Y + 99), "GreasyCratez", font=font(FONT_MARKER, 32), fill=rgba(wl.PINK, 250), anchor="lm")
+    gc_mark(tag, (666, WALL_Y + 99), 20, wl.PINK, anchor="lm", a=250)
     lay_on(im, tag.filter(ImageFilter.GaussianBlur(0.5)))
     badge(im, 888, WALL_Y + 92, 46, pink=(214, 132, 160), dark=(14, 18, 20), ring=(10, 12, 12), glow=MAGENTA)
 
