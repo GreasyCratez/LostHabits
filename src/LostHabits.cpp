@@ -272,7 +272,7 @@ private:
         info.name = "Lost Habits";
         info.vendor = "GreasyCratez";                    // == plugin.json "manufacturer"
         info.uniqueId = MPC_FOURCC('L', 'H', 'b', 't');  // == plugin.json "uid"
-        info.version = 2030;                             // 0.2.3
+        info.version = 3000;                             // 0.3.0
         info.isInstrument = false;
         info.numInputs = 2;
         info.numOutputs = 2;

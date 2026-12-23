@@ -1,5 +1,7 @@
 # Lost Habits for MPC
 
+![Lost Habits](docs/screenshots/lost-habits.png)
+
 An echo with a memory that forgets, as an insert effect for standalone MPCs. It is a GreasyCratez merge: Old Habits'
 idea of an echo that remembers, The Lost Hertz's spectral loss engine eating that memory, Minicosm's hall at the end,
 and an XY pad for playing it by hand.
@@ -44,11 +46,9 @@ and an XY pad for playing it by hand.
   * **Glass:** the note those resonators ring at (C4 to C8; its fifth rings quietly with it). Tune it to the song.
   * **Twisted:** the footswitch. The knobs' defaults are a patch of their own, so stepping on it does something.
 
-![LOST](docs/screenshots/lost-habits.png)
-
 ![TWISTED](docs/skin-preview/Lost%20Habits%20-%20TWISTED%20(clean).png)
 
-0.2.1 is a new skin on the 0.2.0 sound (the audio code is unchanged apart from the version number). Tested on the MPC Key 61 (MPC OS 3.10.1.12), 2026-12-10.
+0.3.0 is a new skin; sound, parameters and Q-Links are unchanged. It is tested on an MPC Key 61 (MPC OS 3.11), 2026-12-22.
 
 ## Install
 
@@ -80,21 +80,18 @@ plugin.
 LOST, XY and TWISTED are laid out in vertical columns of four, read top to bottom like the MPC's column of Q-Link
 knobs. Since 0.2.0 the pink page is in columns too (0.1.0 had rows).
 
-**The look (0.2.1): yin and yang.** The two sides are the same pedal in two states. The pink side is drawn as a real
-pedal on a pale table, lit from the top left like a product photo: a rose enamel box with a rolled edge, black knurled
-knobs with an inlaid pointer line, chrome toggles and round chrome footswitches on hex nuts, side jacks and the DIP
-block over the top edge, a cherry-blossom print (one pale ink over the whole face, full-colour branches between the
-columns and round the lever). The Twisted side is that pedal long after: the enamel flaked down to rusting steel,
-rivets, a strip of hazard tape, neon pointers and lit value windows, in front of a dead city under smog (a road that
-ends in the air, a pylon gone over, a few signs still lit), a terminal that still runs, dark vines with lit buds, and
-one cherry blossom that came through. A small yin-yang badge marks both sides, and it is the puck of the XY pad, where
-the two sides meet. Layout, Q-Link map, parameters and sound are the same as 0.2.0.
+**The look (0.3.0): yin and yang.** The two sides are the same unit in two states, drawn in 3D as a full-size pedal with a
+panel beside it on a wooden desk. The pink side is a rose enamel box with cream knobs, painted cherry blossom, chrome toggles
+and round chrome footswitches; its panel shows how many heads run and what the MODE does. The Twisted side is that pedal
+long after: the enamel flaked down to rust, dark vines with lit buds, hazard tape, and a green terminal that lists what the
+knobs do and the signal path. Every control has its name and value beside it. A yin-yang badge marks both sides, and it is
+the puck of the XY pad, where the two sides meet. Layout, Q-Link map, parameters and sound are the same as 0.2.4.
 
 | Tab | What | Q-Links |
 |---|---|---|
-| LOST | The pink side: the rose enamel pedal on a pale table, with the ivory hidden panel to its right. Cherry-blossom branches are printed on the face. On the face: two knob columns, the MODE lever (ECHO / WANDER / SCATTER, tap a legend), HOLD and ENGAGE footswitches with LEDs. On the hidden panel: two more columns and a printed map of the memory. | Column 1: Time, Repeats, Reach, Mix. Column 2: Skip, Reverse, Stick, Loss. Column 3: Slice, Warp, Space, Tone. Column 4: Level, Heads, Spread, Sync |
+| LOST | The pink side: the rose enamel pedal on a wooden desk, with the ivory hidden panel to its right. Cherry-blossom branches are printed on the face. On the face: two knob columns, the MODE lever (ECHO / WANDER / SCATTER, tap a legend), HOLD and ENGAGE footswitches with LEDs. On the hidden panel: two more columns and a screen that maps the memory. | Column 1: Time, Repeats, Reach, Mix. Column 2: Skip, Reverse, Stick, Loss. Column 3: Slice, Warp, Space, Tone. Column 4: Level, Heads, Spread, Sync |
 | XY | The pad on the left (rose in the calm corner, cold light in the far one, a yin-yang puck); its axis captions change with the XY mode. On the right: the X, Y, Orbit and Depth column, the XY mode and memory mode legends, HOLD and ENGAGE. | One column: X, Y, Orbit, Depth |
-| TWISTED | The dark side: the same enclosure rusted and flaking, grown over. Two knob columns (cyan for The Return, magenta for The Growth), the TWISTED and ENGAGE footswitches. To the right, the dead city, and a terminal that lists what the knobs do and the signal path. | Column 1 (The Return): Lo Cut, Hi Cut, Reso, Sway. Column 2 (The Growth): Codec, Crush, Sharp, Glass |
+| TWISTED | The dark side: the same enclosure rusted and flaking, grown over. Two knob columns (cyan for The Return, magenta for The Growth), the TWISTED and ENGAGE footswitches. To the right, a panel with a terminal that lists what the knobs do and the signal path. | Column 1 (The Return): Lo Cut, Hi Cut, Reso, Sway. Column 2 (The Growth): Codec, Crush, Sharp, Glass |
 | BENT | The rose circuit board (goldfish, REV GC-40). Still two rows, as in 0.1.0. | Row 1: Starve, Wow, Bit Rot, Addr Jump. Row 2: Ghost, Cross, RAM, Bend |
 
 With the plugin screen closed (Program mode), the Q-Links are the LOST page's first three columns and the XY column.
@@ -155,7 +152,7 @@ expect several percent of one core per instance with Twisted on. It has not been
 
 ## Not yet verified
 
-* Tested on the MPC Key 61 (MPC OS 3.10.1.12), 2026-12-10. Still open: the XY pad's feel and its Y direction, the CPU
+* 0.3.0 is tested on the MPC Key 61 (MPC OS 3.11), 2026-12-22. Still open: the XY pad's feel and its Y direction, the CPU
   on an MPC, and loading on the MPC Sample.
 * On the MPC Sample the Twisted side cannot be reached (Knob FX has six knobs: Time, Repeats, Mix; Skip, Reverse,
   Loss), except through the built-in programs.
@@ -209,7 +206,10 @@ MIT ([LICENSE](LICENSE)). GreasyCratez code borrowed here, all MIT:
 
 Everything else is original, including the Twisted DSP (`src/twisted.h`) and the whole skin: the lit hardware
 (`tools/hardware.py`), the blossoms and vines (`tools/garden.py`) and the Twisted side's city, rust and terminal
-(`tools/wasteland.py`) are drawn from code: no photographs, nothing traced. The 0.2.0 skin code is kept in
+(`tools/wasteland.py`) are drawn from code: no photographs, nothing traced. Since 0.3.0 LOST and TWISTED are 3D pages: `tools/sakura.py`
+(painted blossoms, vines, lettering) and `tools/face3d.py` (the two scenes) are baked once with Blender by
+`python tools/stomp3d/bake.py --page=lost` and `--page=twisted` into `tools/chassis_lost/` and `tools/chassis_twisted/`; the normal
+build needs only Pillow and numpy. The 0.2.0 skin code is kept in
 `tools/legacy/skin-0.2.0/`. Skin fonts: Montserrat (SIL Open Font License,
 [tools/fonts/OFL-Montserrat.txt](tools/fonts/OFL-Montserrat.txt)) and Barlow Semi Condensed (SIL Open Font License,
 [tools/fonts/OFL.txt](tools/fonts/OFL.txt)). BENT page notes: Sedgwick Ave (SIL Open Font License,
@@ -218,6 +218,9 @@ affiliated with or endorsed by Akai Professional or inMusic.
 
 ## Changes
 
+* **0.3.0** (2026-12-22): LOST and TWISTED redrawn in 3D as a full-size pedal and panel on a desk, before and after the rot; every
+  control now has its name and value right beside it, and the panel's screen shows how many heads run and what the MODE does. Skin
+  only: sound, parameters and Q-Links unchanged. Tested on the MPC Key 61 (MPC OS 3.11).
 * **0.2.4** (2026-12-14): the Greasy.wtf mark replaces the old logo on the panel; refreshed screenshot. Sound and parameters unchanged.
 * **0.2.3** (2026-12-12): picking a preset in the MPC's PRESET menu now moves the knobs on the screen to the preset's
   values (issue #1). Before, the sound changed but the knobs kept showing the old settings. Sound and parameters unchanged.
