@@ -44,6 +44,7 @@
 
 #pragma once
 
+#include "gc_memory.h"
 #include "lh/SpectralEngine.h"
 #include "mz/Space.h"
 #include "twisted.h"
@@ -145,8 +146,9 @@ struct Ctl
 class Engine
 {
 public:
-    Engine() : mem_((size_t)kMem * 2, 0)
+    Engine()
     {
+        mem_.assign((size_t)kMem * 2, 0);
         loss_.prepare(48000.0);      // allocates: frame order 10 (N = 1024) at every rate, see retune()
         space_.prepare(192000.0f);   // allocates the reverb lines for the highest rate
         rng_.seed(0x51A7E5EDu);
@@ -182,10 +184,10 @@ public:
         scrubAnchorX_ = -1.0f;
     }
 
-    // Wipes the memory too (tests; never called from the plugin's audio thread).
+    // Empties the memory too. Cheap: the memory is only marked as old (src/gc_memory.h), so a preset pick may call it.
     void clearMemory()
     {
-        std::fill(mem_.begin(), mem_.end(), (int16_t)0);
+        mem_.clear(filled_ >= (long long)kMem ? (size_t)kMem * 2 : ((size_t)filled_ + 128) * 2);   // + 128: Bit Rot may run a little past the write head
         filled_ = 0;
         w_ = 0;
     }
@@ -201,6 +203,7 @@ public:
 
     void process(const float* inL, const float* inR, float* outL, float* outR, int n, const Settings& s)
     {
+        mem_.tend();
         if (first_) snap(s);
         for (int off = 0; off < n; off += kSub)
             sub(inL + off, inR + off, outL + off, outR + off, std::min(kSub, n - off), s);
@@ -264,16 +267,23 @@ private:
         return ((c3 * t + c2) * t + c1) * t + x0;
     }
 
+    template <class M> static inline void readAt(const M& m, int i, float t, float& l, float& r)
+    {
+        const int a = (i - 1) & kMemMask, b = i, c = (i + 1) & kMemMask, d = (i + 2) & kMemMask;
+        constexpr float k = 1.0f / 32768.0f;
+        l = herm((float)m[2 * a], (float)m[2 * b], (float)m[2 * c], (float)m[2 * d], t) * k;
+        r = herm((float)m[2 * a + 1], (float)m[2 * b + 1], (float)m[2 * c + 1], (float)m[2 * d + 1], t) * k;
+    }
+    GC_COLD void readUnclean(int i, float t, float& l, float& r) const { readAt(mem_, i, t, l, r); }   // the first second or two after a preset pick
+
     inline void readMem(double pos, float& l, float& r) const
     {
         const double fl = std::floor(pos);
         const float t = (float)(pos - fl);
         const int i = ((int)fl ^ addrMask_) & kMemMask;
-        const int a = (i - 1) & kMemMask, b = i, c = (i + 1) & kMemMask, d = (i + 2) & kMemMask;
-        const int16_t* m = mem_.data();
-        constexpr float k = 1.0f / 32768.0f;
-        l = herm((float)m[2 * a], (float)m[2 * b], (float)m[2 * c], (float)m[2 * d], t) * k;
-        r = herm((float)m[2 * a + 1], (float)m[2 * b + 1], (float)m[2 * c + 1], (float)m[2 * d + 1], t) * k;
+        const int16_t* m = mem_.clean();
+        if (GC_RARELY(m == nullptr)) readUnclean(i, t, l, r);
+        else readAt(m, i, t, l, r);
     }
 
     // ---- slices ----------------------------------------------------------------------------------------------
@@ -733,24 +743,28 @@ private:
         const int bits = s.bend ? (s.bRam == 2 ? 8 : (s.bRam == 1 ? 12 : 16)) : 16;
         const int16_t qmask = (int16_t)(bits >= 16 ? -1 : ~((1 << (16 - bits)) - 1));
         const float ghost = s.bend ? s.bGhost * 0.85f : 0.0f;
-        if (!s.hold)
+        const auto record = [&](auto&& at, auto&& put)
         {
-            int16_t* m = mem_.data();
             for (int i = 0; i < n; ++i)
             {
                 float xl = inL[i] + wl[i] * fb;
                 float xr = inR[i] + wr[i] * fb;
                 if (ghost > 0.0f)
                 {
-                    xl += ghost * (float)m[2 * w_] * (1.0f / 32768.0f);
-                    xr += ghost * (float)m[2 * w_ + 1] * (1.0f / 32768.0f);
+                    xl += ghost * (float)at(2 * w_) * (1.0f / 32768.0f);
+                    xr += ghost * (float)at(2 * w_ + 1) * (1.0f / 32768.0f);
                 }
                 xl = softClip(xl) * 32767.0f;
                 xr = softClip(xr) * 32767.0f;
-                m[2 * w_] = (int16_t)((int)std::lrint(xl) & qmask);
-                m[2 * w_ + 1] = (int16_t)((int)std::lrint(xr) & qmask);
+                put(2 * w_, (int16_t)((int)std::lrint(xl) & qmask));
+                put(2 * w_ + 1, (int16_t)((int)std::lrint(xr) & qmask));
                 w_ = (w_ + 1) & kMemMask;
             }
+        };
+        if (!s.hold)
+        {
+            if (int16_t* m = mem_.clean()) record([m](int i) { return m[i]; }, [m](int i, int16_t v) { m[i] = v; });
+            else record([this](int i) { return mem_[(size_t)i]; }, [this](int i, int16_t v) { mem_.put((size_t)i, v); });
             filled_ = std::min<long long>((long long)kMem, filled_ + n);
         }
 
@@ -810,12 +824,12 @@ private:
             for (int j = 0; j < len; ++j)
             {
                 const int q = (idx + 2 * j) % (2 * kMem);
-                mem_[(size_t)q] = (int16_t)(mem_[(size_t)q] ^ (int16_t)(1 << bit));
+                mem_.put((size_t)q, (int16_t)(mem_[(size_t)q] ^ (int16_t)(1 << bit)));
             }
         }
     }
 
-    std::vector<int16_t> mem_;
+    gc::Memory<int16_t, 11> mem_;      // 1024 stereo frames a piece
     int w_ = 0;
     long long filled_ = 0;
     float fs_ = 48000.0f;

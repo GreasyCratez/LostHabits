@@ -1,4 +1,4 @@
-// (Copied from Minicosm (MIT, GreasyCratez) into Lost Habits; only Reverb::retune() was added.)
+// (Copied from Minicosm (MIT, GreasyCratez) into Lost Habits; Reverb::retune(), the wetL / wetR outputs and tend() were added.)
 // Space.h - the wet-path finishers: pitch modulation, the four-mode reverb, and the
 // synth-style resonant low-pass. Signal order (as on the pedal): EFFECTS -> MODULATION -> REVERB -> FILTER.
 #pragma once
@@ -25,6 +25,7 @@ public:
     /** freq01 / depth01 are the knob positions. */
     void process (float* L, float* R, int n, float freq01, float depth01)
     {
+        dl[0].tend (n); dl[1].tend (n);
         const float hz = 0.08f * std::exp2 (clamp01 (freq01) * 7.3f);           // 0.08 .. 12.6 Hz
         const float cents = depth01 * depth01 * 70.0f;
         float target = (std::exp2 (cents / 1200.0f) - 1.0f) * sampleRate / (kTwoPi * hz);
@@ -112,6 +113,9 @@ public:
         itself before summing. Without them the code path is the original one, sample for sample. */
     void process (float* L, float* R, int n, float space01, float* wetL = nullptr, float* wetR = nullptr)
     {
+        for (auto& l : lines) l.tend (n);
+        for (auto& d : diff) d.tend (n);
+        pre[0].tend (n); pre[1].tend (n);
         const float target = clamp01 (space01);
         if (target <= 0.0f && mixS.y <= 0.0f && energy < 1.0e-9f)            // idle
         {

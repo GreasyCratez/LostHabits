@@ -2,8 +2,9 @@
 // MPC drives it. Issue #1: picking a preset in the MPC's PRESET menu must move the knobs on the screen.
 //
 //   * a program pick changes nothing on the host's side while the host is still inside effSetProgram;
-//   * the next audio block reports every parameter with audioMasterAutomate (with the program's values) and asks for
-//     one audioMasterUpdateDisplay, all from inside processReplacing, and nothing more on the blocks after it;
+//   * 150 ms after the pick the knobs that moved, and only those, are reported with audioMasterAutomate (with the
+//     program's values), 8 a block at most, then one audioMasterUpdateDisplay, all from inside processReplacing;
+//   * flipping fast through presets is reported once, at the end;
 //   * the host echoing each report back through setParameter (the MPC does) changes no value and loops nowhere;
 //   * no host calls for a pick in the 2 s after effOpen or a state load (the MPC picks program 0 itself on open);
 //   * a parameter the host writes is never reported back (the Q-Link lesson in mpc-vst-plugins' NOTES.md).
@@ -13,6 +14,7 @@
 #include "mpc_vst2_abi.h"
 
 #include <dlfcn.h>
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -29,7 +31,7 @@ int failures = 0;
 
 AEffect* fx = nullptr;
 bool inProcess = false, inDispatcher = false;
-int automates = 0, automatesOutsideProcess = 0, updateDisplays = 0, otherCalls = 0;
+int automates = 0, automatesOutsideProcess = 0, updateDisplays = 0, otherCalls = 0, mostInABlock = 0;
 std::vector<int> automatesPerParam;
 std::vector<float> automateValue;
 bool echoing = true;
@@ -64,7 +66,7 @@ VstIntPtr disp(VstInt32 op, VstInt32 index = 0, VstIntPtr value = 0, void* ptr =
 
 void resetCounts()
 {
-    automates = automatesOutsideProcess = updateDisplays = 0;
+    automates = automatesOutsideProcess = updateDisplays = mostInABlock = 0;
     std::fill(automatesPerParam.begin(), automatesPerParam.end(), 0);
 }
 
@@ -75,9 +77,11 @@ void blocks(int n)
     for (int b = 0; b < n; ++b)
     {
         for (int i = 0; i < 128; ++i) l[(size_t)i] = r[(size_t)i] = 0.1f * std::sin(0.05f * (float)(b * 128 + i));
+        const int before = automates;
         inProcess = true;
         fx->processReplacing(fx, io, io, 128);
         inProcess = false;
+        mostInABlock = std::max(mostInABlock, automates - before);
     }
 }
 
@@ -96,6 +100,13 @@ int programNamed(const char* name)
         if (disp(effGetProgramNameIndexed, i, 0, buf) && std::strcmp(buf, name) == 0) return i;
     }
     return -1;
+}
+
+std::vector<float> values()
+{
+    std::vector<float> v((size_t)fx->numParams);
+    for (int i = 0; i < fx->numParams; ++i) v[(size_t)i] = fx->getParameter(fx, i);
+    return v;
 }
 
 void waitQuiet() { std::this_thread::sleep_for(std::chrono::milliseconds(2100)); }
@@ -139,17 +150,22 @@ int main(int argc, char** argv)
     // a pick from the PRESET menu
     waitQuiet();
     resetCounts();
+    const std::vector<float> was = values();
     disp(effSetProgram, 0, postcards);
     CHECK(automates == 0 && updateDisplays == 0, "nothing is reported from inside effSetProgram");
-    blocks(1);
-    int once = 0;
-    for (int i = 0; i < n; ++i) once += automatesPerParam[(size_t)i] == 1;
-    CHECK(once == n && automates == n, "the next block reports every parameter once (%d of %d, %d calls)", once, n, automates);
+    blocks(50);      // 133 ms
+    CHECK(automates == 0 && updateDisplays == 0, "nor in the first 130 ms: the player may still be flipping (%d, %d)", automates, updateDisplays);
+    blocks(20);
+    const std::vector<float> is = values();
+    int moved = 0, right = 0;
+    for (int i = 0; i < n; ++i) { const bool m = was[(size_t)i] != is[(size_t)i]; moved += m; right += automatesPerParam[(size_t)i] == (m ? 1 : 0); }
+    CHECK(moved > 5 && right == n && automates == moved, "then every knob that moved is reported once, and no other (%d moved, %d calls)", moved, automates);
+    CHECK(mostInABlock <= 8, "a few a block (%d at most)", mostInABlock);
     CHECK(updateDisplays == 1, "and asks for one display update (%d)", updateDisplays);
     CHECK(automatesOutsideProcess == 0, "all of it from inside processReplacing (%d outside)", automatesOutsideProcess);
     int match = 0;
-    for (int i = 0; i < n; ++i) match += std::fabs(automateValue[(size_t)i] - fx->getParameter(fx, i)) < 1e-6f;
-    CHECK(match == n, "each report carries the parameter's value (%d of %d)", match, n);
+    for (int i = 0; i < n; ++i) match += automatesPerParam[(size_t)i] == 1 && std::fabs(automateValue[(size_t)i] - fx->getParameter(fx, i)) < 1e-6f;
+    CHECK(match == moved, "each report carries the parameter's value (%d of %d)", match, moved);
     CHECK(display(2) == "72 %" && display(8) == "55 %" && display(12) == "Dark 35",
           "the values are Fading Postcards' (Repeats %s, Loss %s, Tone %s)", display(2).c_str(), display(8).c_str(), display(12).c_str());
     resetCounts();
@@ -162,8 +178,16 @@ int main(int argc, char** argv)
     CHECK(automates == 0 && updateDisplays == 0, "a host write is never reported back (%d, %d)", automates, updateDisplays);
     resetCounts();
     disp(effSetProgram, 0, postcards);
-    blocks(1);
-    CHECK(automates == n && updateDisplays == 1 && display(2) == "72 %", "re-picking the current program reports it again (Repeats %s)", display(2).c_str());
+    blocks(70);
+    CHECK(automates == 1 && automatesPerParam[2] == 1 && updateDisplays == 1 && display(2) == "72 %",
+          "re-picking the current program reports the tweaked knob, and only that one (Repeats %s, %d calls)", display(2).c_str(), automates);
+
+    // flipping through the list, a pick every 40 ms
+    resetCounts();
+    for (int k = 0; k < 12; ++k) { disp(effSetProgram, 0, k % fx->numPrograms); blocks(15); }
+    CHECK(automates == 0 && updateDisplays == 0, "flipping fast reports nothing on the way (%d, %d)", automates, updateDisplays);
+    blocks(80);
+    CHECK(automates > 0 && updateDisplays == 1 && mostInABlock <= 8, "and once at the end (%d calls, %d a block at most, %d update)", automates, mostInABlock, updateDisplays);
 
     // a project load: chunk, then the MPC re-picks the program; neither may call the host
     void* chunk = nullptr;
@@ -177,8 +201,8 @@ int main(int argc, char** argv)
     waitQuiet();
     resetCounts();
     disp(effSetProgram, 0, postcards);
-    blocks(1);
-    CHECK(automates == n && updateDisplays == 1, "after the quiet time picks are reported again (%d, %d)", automates, updateDisplays);
+    blocks(70);
+    CHECK(automates > 0 && updateDisplays == 1, "after the quiet time picks are reported again (%d, %d)", automates, updateDisplays);
 
     disp(effStopProcess);
     disp(effMainsChanged, 0, 0);

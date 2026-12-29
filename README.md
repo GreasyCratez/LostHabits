@@ -48,7 +48,7 @@ and an XY pad for playing it by hand.
 
 ![TWISTED](docs/skin-preview/Lost%20Habits%20-%20TWISTED%20(clean).png)
 
-0.3.0 is a new skin; sound, parameters and Q-Links are unchanged. It is tested on an MPC Key 61 (MPC OS 3.11), 2026-12-22.
+0.3.0 is a new skin; sound, parameters and Q-Links are unchanged. It is tested on an MPC Key 61 (MPC OS 3.11), 2026-12-22. 0.3.1 changes only what a preset pick does to the MPC (same sound and skin); tested on an MPC Key 61 (MPC OS 3.11.0.12), 2026-12-28.
 
 ## Install
 
@@ -218,6 +218,7 @@ affiliated with or endorsed by Akai Professional or inMusic.
 
 ## Changes
 
+* **0.3.1** (2026-12-28): switching presets quickly is much lighter on the MPC. A pick no longer clears the long sound memories in one go, and only the knobs that changed are sent to the screen, once you stop on a preset. The sound, the parameters and the presets are the same. Tested on the MPC Key 61.
 * **0.3.0** (2026-12-22): LOST and TWISTED redrawn in 3D as a full-size pedal and panel on a desk, before and after the rot; every
   control now has its name and value right beside it, and the panel's screen shows how many heads run and what the MODE does. Skin
   only: sound, parameters and Q-Links unchanged. Tested on the MPC Key 61 (MPC OS 3.11).

@@ -2,6 +2,7 @@
 // Plain C++17, no framework dependency (the desktop plugin and the MPC build both use it).
 #pragma once
 
+#include "../gc_memory.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -145,7 +146,7 @@ struct StereoRing
 /** Mono delay line with fractional linear reads (used by the modulation stage and reverb). */
 struct DelayLine
 {
-    std::vector<float> buf;
+    gc::Twin<float> buf;      // Lost Habits addition: two copies, so a preset pick wipes nothing (src/gc_memory.h)
     int mask = 0, w = 0;
     void allocate (int minSamples)
     {
@@ -154,7 +155,8 @@ struct DelayLine
         buf.assign ((size_t) n, 0.0f);
         mask = n - 1; w = 0;
     }
-    void clear() { std::fill (buf.begin(), buf.end(), 0.0f); w = 0; }
+    void clear() { buf.clear(); w = 0; }
+    void tend (int n) { buf.tend (n); }      // once a block, before any push
     inline void push (float x) { buf[(size_t) w] = x; w = (w + 1) & mask; }
     /** delay >= 1 sample; reads the value written `delay` samples ago. */
     inline float read (float delay) const
